@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GhostFangs - Passwordless Authentication</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0a;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #ffffff;
+            padding: 20px;
+        }
+        .container {
+            max-width: 520px;
+            width: 100%;
+            background: #1a1a1a;
+            padding: 48px 40px;
+            border-radius: 16px;
+            border: 1px solid #333333;
+        }
+        .logo { font-size: 56px; margin-bottom: 8px; display: block; }
+        h1 {
+            font-size: 30px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #6C63FF, #ff4757);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 6px;
+        }
+        .subtitle { color: #888888; font-size: 16px; margin-bottom: 32px; }
+        .status-box {
+            background: #0d0d0d;
+            padding: 16px 20px;
+            border-radius: 12px;
+            border: 1px solid #333333;
+            margin-bottom: 24px;
+            text-align: center;
+        }
+        .status-box .label { color: #666666; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+        .status-box .value { color: #4CAF50; font-size: 18px; font-weight: 600; margin-top: 4px; }
+        .status-box .value.pending { color: #ffa502; }
+        .btn {
+            display: inline-block;
+            width: 100%;
+            padding: 14px 0;
+            background: linear-gradient(135deg, #6C63FF, #5a52e0);
+            color: #ffffff;
+            border: none;
+            border-radius: 50px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 25px rgba(108, 99, 255, 0.4); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .btn-secondary { background: #333333; margin-top: 12px; font-size: 14px; padding: 12px 0; }
+        .btn-secondary:hover { background: #444444; box-shadow: none; transform: none; }
+        .input-group { margin-bottom: 16px; text-align: left; }
+        .input-group label { display: block; color: #888888; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+        .input-group input {
+            width: 100%;
+            padding: 12px 16px;
+            background: #0d0d0d;
+            border: 1px solid #333333;
+            border-radius: 8px;
+            color: #ffffff;
+            font-size: 16px;
+            transition: border 0.3s ease;
+            outline: none;
+        }
+        .input-group input:focus { border-color: #6C63FF; }
+        .message {
+            margin-top: 16px;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            display: none;
+        }
+        .message.success { display: block; background: rgba(76, 175, 80, 0.15); color: #4CAF50; border: 1px solid #4CAF50; }
+        .message.error { display: block; background: rgba(255, 71, 87, 0.15); color: #ff4757; border: 1px solid #ff4757; }
+        .message.info { display: block; background: rgba(108, 99, 255, 0.15); color: #6C63FF; border: 1px solid #6C63FF; }
+        .footer { margin-top: 24px; padding-top: 20px; border-top: 1px solid #333333; text-align: center; font-size: 12px; color: #666666; }
+        .footer a { color: #6C63FF; text-decoration: none; }
+        .footer a:hover { text-decoration: underline; }
+        .trial-badge { background: rgba(108, 99, 255, 0.15); border: 1px solid rgba(108, 99, 255, 0.3); border-radius: 50px; padding: 4px 16px; font-size: 12px; color: #6C63FF; display: inline-block; margin-bottom: 16px; }
+        .watermark { position: fixed; bottom: 8px; right: 8px; font-size: 10px; color: rgba(255, 255, 255, 0.08); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; letter-spacing: 0.3px; text-transform: uppercase; pointer-events: none; user-select: none; }
+        .push-status { background: #0d0d0d; padding: 12px; border-radius: 8px; margin-top: 12px; font-size: 13px; color: #888888; text-align: center; border: 1px solid #333333; display: none; }
+        .push-status.active { display: block; border-color: #4CAF50; color: #4CAF50; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <span class="logo">🐍</span>
+        <h1>GhostFangs</h1>
+        <p class="subtitle">Passwordless authentication for your website</p>
+        <div class="trial-badge">First Month Free</div>
+        <div class="status-box">
+            <div class="label">Status</div>
+            <div class="value" id="statusValue">Ready</div>
+        </div>
+        <div id="pushStatus" class="push-status">Push notifications enabled</div>
+        <div id="authSection">
+            <div class="input-group">
+                <label for="emailInput">Email Address</label>
+                <input type="email" id="emailInput" placeholder="admin@yourwebsite.com">
+            </div>
+            <div class="input-group">
+                <label for="websiteInput">Website URL</label>
+                <input type="text" id="websiteInput" placeholder="mywebsite.com">
+            </div>
+            <div class="input-group">
+                <label for="passwordInput">Password</label>
+                <input type="password" id="passwordInput" placeholder="Create a password">
+            </div>
+            <div class="input-group">
+                <label for="pinInput">PIN (4 digits for phone approval)</label>
+                <input type="password" id="pinInput" placeholder="1234" maxlength="4">
+            </div>
+            <button class="btn" id="registerBtn">Create Account</button>
+            <button class="btn btn-secondary" id="loginBtn" style="display:none;">Sign in with GhostFangs</button>
+        </div>
+        <div id="apiKeySection" style="display:none;">
+            <div class="status-box" style="border-color: #6C63FF;">
+                <div class="label">Your API Key</div>
+                <div style="font-family: monospace; font-size: 14px; color: #4CAF50; word-break: break-all; margin-top: 8px; background: #0d0d0d; padding: 12px; border-radius: 8px;" id="apiKeyDisplay">gf_live_...</div>
+                <div style="margin-top: 12px;"><button class="btn" style="font-size: 14px; padding: 10px 0;" onclick="copyApiKey()">Copy API Key</button></div>
+                <div style="margin-top: 8px; font-size: 12px; color: #ffa502;">Save this key now. You won't see it again.</div>
+            </div>
+            <div class="input-group">
+                <label for="loginEmailInput">Test Login</label>
+                <input type="email" id="loginEmailInput" placeholder="user@example.com">
+            </div>
+            <button class="btn" id="testLoginBtn">Test Login</button>
+            <div id="loginStatus" class="message" style="display:none;"></div>
+        </div>
+        <div class="footer">
+            <p>Protected by GhostFangs &bull; <a href="#">Privacy</a> &bull; <a href="#">Terms</a></p>
+        </div>
+    </div>
+    <div class="watermark">Protected by GhostFangs</div>
+
+    <script>
+        const API_BASE = window.location.origin;
+        let currentApiKey = null;
+        let currentChallenge = null;
+        let ws = null;
+
+        async function registerPushNotifications(email) {
+            try {
+                const vapidRes = await fetch(API_BASE + '/api/vapid/public');
+                const vapidData = await vapidRes.json();
+                const vapidPublicKey = vapidData.public_key;
+                if (!('serviceWorker' in navigator)) return;
+                const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+                const permission = await Notification.requestPermission();
+                if (permission !== 'granted') return;
+                const subscription = await registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: vapidPublicKey
+                });
+                const subRes = await fetch(API_BASE + '/api/push/subscribe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-API-Key': currentApiKey },
+                    body: JSON.stringify({ email: email, subscription: subscription.toJSON() })
+                });
+                if (subRes.ok) {
+                    document.getElementById('pushStatus').className = 'push-status active';
+                    document.getElementById('pushStatus').textContent = 'Push notifications enabled';
+                }
+            } catch (error) { console.error('Push registration error:', error); }
+        }
+
+        document.getElementById('registerBtn').addEventListener('click', async function() {
+            const email = document.getElementById('emailInput').value;
+            const password = document.getElementById('passwordInput').value;
+            const website = document.getElementById('websiteInput').value;
+            const pin = document.getElementById('pinInput').value;
+            if (!email || !password || !website || !pin || pin.length !== 4) {
+                showMessage('Please fill all fields. PIN must be 4 digits.', 'error');
+                return;
+            }
+            this.disabled = true;
+            this.textContent = 'Creating...';
+            try {
+                const res = await fetch(API_BASE + '/api/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password, website, pin, plan: 'free_trial' })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    currentApiKey = data.api_key;
+                    document.getElementById('apiKeyDisplay').textContent = data.api_key;
+                    document.getElementById('authSection').style.display = 'none';
+                    document.getElementById('apiKeySection').style.display = 'block';
+                    document.getElementById('statusValue').textContent = 'Active';
+                    showMessage('Account created successfully! Save your API key.', 'success');
+                    await registerPushNotifications(email);
+                } else {
+                    showMessage(data.error || 'Registration failed', 'error');
+                }
+            } catch (err) {
+                showMessage('Network error. Please try again.', 'error');
+            }
+            this.disabled = false;
+            this.textContent = 'Create Account';
+        });
+
+        document.getElementById('testLoginBtn').addEventListener('click', async function() {
+            const email = document.getElementById('loginEmailInput').value;
+            if (!email) {
+                showMessage('Please enter an email for test login.', 'error');
+                return;
+            }
+            this.disabled = true;
+            this.textContent = 'Requesting...';
+            try {
+                const res = await fetch(API_BASE + '/api/auth/request', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-API-Key': currentApiKey },
+                    body: JSON.stringify({ email })
+                });
+                const data = await res.json();
+                if (res.ok && data.status === 'pending') {
+                    currentChallenge = data.challenge;
+                    showMessage('Login request sent. Check your browser for push notification.', 'info');
+                    document.getElementById('statusValue').textContent = 'Pending Approval';
+                    document.getElementById('statusValue').className = 'value pending';
+                    connectWebSocket(currentChallenge);
+                    const pin = prompt('Enter 4-digit PIN to approve (or cancel to wait):');
+                    if (pin && pin.length === 4) {
+                        await approveLogin(currentChallenge, pin, email);
+                    }
+                } else {
+                    showMessage(data.error || 'Login request failed', 'error');
+                }
+            } catch (err) {
+                showMessage('Network error. Please try again.', 'error');
+            }
+            this.disabled = false;
+            this.textContent = 'Test Login';
+        });
+
+        async function approveLogin(challenge, pin, email) {
+            try {
+                const res = await fetch(API_BASE + '/api/auth/approve', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ challenge, pin, email })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showMessage('Login approved successfully!', 'success');
+                    document.getElementById('statusValue').textContent = 'Approved';
+                    document.getElementById('statusValue').className = 'value';
+                } else {
+                    showMessage(data.error || 'Approval failed', 'error');
+                }
+            } catch (err) {
+                showMessage('Network error during approval.', 'error');
+            }
+        }
+
+        function connectWebSocket(challenge) {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/socket.io/?EIO=4&transport=websocket`;
+            ws = new WebSocket(wsUrl);
+            ws.onopen = function() {
+                const joinMsg = JSON.stringify({ type: 'join_login', data: { challenge: challenge } });
+                ws.send(joinMsg);
+            };
+            ws.onmessage = function(event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.status === 'approved') {
+                        showMessage('Login approved via WebSocket!', 'success');
+                        document.getElementById('statusValue').textContent = 'Approved';
+                        document.getElementById('statusValue').className = 'value';
+                        ws.close();
+                    } else if (data.status === 'expired') {
+                        showMessage('Login request expired.', 'error');
+                        document.getElementById('statusValue').textContent = 'Expired';
+                        document.getElementById('statusValue').className = 'value';
+                        ws.close();
+                    }
+                } catch (e) {}
+            };
+            ws.onerror = function() {};
+        }
+
+        function copyApiKey() {
+            const key = document.getElementById('apiKeyDisplay').textContent;
+            navigator.clipboard.writeText(key).then(() => {
+                showMessage('API key copied to clipboard!', 'success');
+            }).catch(() => {
+                showMessage('Could not copy. Please select and copy manually.', 'error');
+            });
+        }
+
+        function showMessage(msg, type) {
+            const el = document.getElementById('loginStatus');
+            el.textContent = msg;
+            el.className = 'message ' + type;
+            el.style.display = 'block';
+            if (type === 'success' || type === 'info') {
+                setTimeout(() => { el.style.display = 'none'; }, 5000);
+            }
+        }
+
+        (function checkExisting() {
+            const savedKey = localStorage.getItem('ghostfangs_api_key');
+            if (savedKey) {
+                currentApiKey = savedKey;
+                document.getElementById('authSection').style.display = 'none';
+                document.getElementById('apiKeySection').style.display = 'block';
+                document.getElementById('apiKeyDisplay').textContent = savedKey;
+                document.getElementById('statusValue').textContent = 'Active';
+            }
+        })();
+
+        const observer = new MutationObserver(() => {
+            const display = document.getElementById('apiKeyDisplay');
+            if (display.textContent && display.textContent !== 'gf_live_...') {
+                localStorage.setItem('ghostfangs_api_key', display.textContent);
+            }
+        });
+        observer.observe(document.getElementById('apiKeyDisplay'), { childList: true, characterData: true, subtree: true });
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js')
+                .then(function(registration) { console.log('Service Worker registered'); })
+                .catch(function(err) { console.log('Service Worker registration failed:', err); });
+        }
+    </script>
+</body>
+</html>
